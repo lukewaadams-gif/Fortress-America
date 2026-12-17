@@ -1,0 +1,36 @@
+{
+  "name": "last-stand-america",
+  "version": "1.0.0",
+  "description": "Last Stand: America — a single-player strategy game of continental invasion and defense.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "map": "node scripts/build-map.mjs",
+    "sim": "esbuild scripts/sim.ts --bundle --platform=node --format=esm --outfile=node_modules/.sim.mjs --log-level=warning && node node_modules/.sim.mjs",
+    "sim:balance": "esbuild scripts/sim-asym.ts --bundle --platform=node --format=esm --outfile=node_modules/.asym.mjs --log-level=warning && node node_modules/.asym.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukewaadams-gif/Fortress-America.git"
+  },
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/lukewaadams-gif/Fortress-America/issues"
+  },
+  "homepage": "https://github.com/lukewaadams-gif/Fortress-America#readme",
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/topojson-client": "^3.1.5",
+    "d3-geo": "^3.1.2",
+    "esbuild": "^0.28.2",
+    "polygon-clipping": "^0.15.7",
+    "topojson-client": "^3.1.0",
+    "typescript": "^7.0.2",
+    "us-atlas": "^3.0.1",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "private": true,
+  "type": "module"
+}
