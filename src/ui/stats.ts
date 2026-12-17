@@ -1,3 +1,4 @@
+import { store } from './store';
 import { citiesHeld, invaderCities, invaderVP, total } from '../game/engine';
 import { INVADERS, UNIT_ORDER } from '../game/rules';
 import type { Difficulty, Faction, FactionStats, GameState, UnitType } from '../game/types';
@@ -48,10 +49,10 @@ export function recordGame(g: GameState) {
   };
   const all = loadRecords();
   all.push(rec);
-  localStorage.setItem(KEY, JSON.stringify(all.slice(-200)));
+  store.set(KEY, JSON.stringify(all.slice(-200)));
 }
 export function loadRecords(): GameRecord[] {
-  try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; }
+  try { return JSON.parse(store.get(KEY) || '[]'); } catch { return []; }
 }
-export function clearRecords() { localStorage.removeItem(KEY); }
+export function clearRecords() { store.del(KEY); }
 export { total };

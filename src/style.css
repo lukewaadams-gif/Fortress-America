@@ -292,3 +292,6 @@ legend { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-tr
 ::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-thumb { background: #2c3a44; border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+.dlg.confirm { max-width: 440px; }
+.dlg.confirm p { font-size: 15px; margin: 0 0 4px; }

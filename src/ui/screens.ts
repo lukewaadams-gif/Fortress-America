@@ -12,7 +12,7 @@ const overlay = (app: App, html: string) => {
   o.querySelectorAll<HTMLElement>('[data-go]').forEach(el => el.addEventListener('click', () => handlers[el.dataset.go!]?.(app, el)));
 };
 
-const handlers: Record<string, (app: App, el: HTMLElement) => void> = {
+const handlers: Record<string, (app: App, el: HTMLElement) => void | Promise<void>> = {
   continue: app => app.continueGame(),
   new: app => newGame(app),
   tutorial: app => tutorialPick(app),
@@ -32,9 +32,9 @@ const handlers: Record<string, (app: App, el: HTMLElement) => void> = {
   },
   tutUS: app => Tutorial.start(app, 'US'),
   tutINV: app => Tutorial.start(app, 'INV'),
-  clearstats: app => { if (confirm('Erase all recorded games?')) { clearRecords(); stats(app); } },
+  clearstats: async app => { if (await app.ask('Erase all recorded games?', 'Erase')) { clearRecords(); stats(app); } },
   resume: app => { app.$('#overlay').innerHTML = ''; },
-  restart: app => { const s = app.g?.settings; if (s && confirm('Restart this game from the beginning?')) app.startGame({ ...s }); },
+  restart: async app => { const s = app.g?.settings; if (s && (await app.ask('Restart this game from the beginning?', 'Restart'))) app.startGame({ ...s, tutorial: null }); },
 };
 
 export function menu(app: App, canContinue: boolean) {

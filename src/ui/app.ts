@@ -1,3 +1,4 @@
+import { store } from './store';
 import { advise, autoOccupy, invaderPlaceAuto, runAITurn, usSetupAuto, type AIHooks } from '../game/ai';
 import {
   battleAt, battleRound, build, canBuildAt, canDeclare, canFireAt, canMoveGroup, canPlaceAt, citiesHeld, clone, controller,
@@ -29,9 +30,9 @@ export class App {
   placeType: UnitType | null = null;
   buildMode: 'missile' | 'airbase' | null = null;
   undo: string[] = [];
-  speed: Speed = (localStorage.getItem('lsa-speed') as Speed) || 'normal';
+  speed: Speed = (store.get('lsa-speed') as Speed) || 'normal';
   busy = false;
-  logOpen = localStorage.getItem('lsa-log') !== 'closed';
+  logOpen = store.get('lsa-log') !== 'closed';
   aiFocus = new Set<string>();
   shownCards = '';
   battle: { s: BattleSession | null; target: string; picked: Set<number>; watch: boolean; skip: boolean } | null = null;
@@ -77,7 +78,7 @@ export class App {
     });
     const sp = root.querySelector('#speed') as HTMLSelectElement;
     sp.value = this.speed;
-    sp.addEventListener('change', () => { this.speed = sp.value as Speed; localStorage.setItem('lsa-speed', this.speed); });
+    sp.addEventListener('change', () => { this.speed = sp.value as Speed; store.set('lsa-speed', this.speed); });
     window.addEventListener('keydown', ev => this.key(ev));
     this.legend();
     this.showMenu();
@@ -90,18 +91,18 @@ export class App {
 
   showMenu() {
     this.$('#game').classList.add('hidden');
-    screens.menu(this, !!localStorage.getItem(SAVE_KEY));
+    screens.menu(this, !!store.get(SAVE_KEY));
   }
-  hasSave() { return !!localStorage.getItem(SAVE_KEY); }
+  hasSave() { return !!store.get(SAVE_KEY); }
 
   startGame(settings: Settings, prepared?: GameState) {
     this.g = prepared ?? newGame(settings);
     this.afterLoad();
   }
   continueGame() {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = store.get(SAVE_KEY);
     if (!raw) return;
-    try { this.g = JSON.parse(raw); } catch { localStorage.removeItem(SAVE_KEY); return this.showMenu(); }
+    try { this.g = JSON.parse(raw); } catch { store.del(SAVE_KEY); return this.showMenu(); }
     this.afterLoad();
   }
   private afterLoad() {
@@ -114,8 +115,8 @@ export class App {
   }
   save() {
     if (!this.g || this.g.settings.tutorial) return;
-    if (this.g.phase === 'over') localStorage.removeItem(SAVE_KEY);
-    else localStorage.setItem(SAVE_KEY, JSON.stringify(this.g));
+    if (this.g.phase === 'over') store.del(SAVE_KEY);
+    else store.set(SAVE_KEY, JSON.stringify(this.g));
   }
 
   // -------------------------------------------------------------------------
@@ -469,7 +470,7 @@ export class App {
       case 'menu': return screens.pauseMenu(this);
       case 'rules': return screens.rules(this);
       case 'advisor': return this.showAdvisor();
-      case 'log': this.logOpen = !this.logOpen; localStorage.setItem('lsa-log', this.logOpen ? 'open' : 'closed'); return this.render();
+      case 'log': this.logOpen = !this.logOpen; store.set('lsa-log', this.logOpen ? 'open' : 'closed'); return this.render();
       case 'zoomreset': return this.map.resetView();
       case 'closemodal': return this.closeModal();
       case 'gameover': return this.gameOver();
@@ -503,7 +504,7 @@ export class App {
         break;
       }
       case 'openbattle': return this.openBattle(el.dataset.id!);
-      case 'endphase': return this.endPhaseClicked();
+      case 'endphase': return void this.endPhaseClicked();
       case 'b-toggle': { const id = +el.dataset.uid!; const p = this.battle!.picked; p.has(id) ? p.delete(id) : p.add(id); return this.renderBattle(); }
       case 'b-all': { this.battle!.picked = new Set(eligibleAttackers(g, this.battle!.target).map(u => u.id)); return this.renderBattle(); }
       case 'b-fight': return void this.fightRound();
@@ -525,14 +526,24 @@ export class App {
     if ((ev.key === 'z' || ev.key === 'Z') && (ev.ctrlKey || ev.metaKey)) this.act('undo', document.body);
   }
 
-  endPhaseClicked() {
+  /** In-page replacement for window.confirm (blocked in sandboxed frames). */
+  ask(text: string, ok = 'Continue', cancel = 'Go back'): Promise<boolean> {
+    return new Promise(resolve => {
+      const m = this.$('#modal');
+      m.innerHTML = `<div class="modal-back"></div><div class="dlg confirm"><p>${esc(text)}</p><div class="actions"><button class="btn" data-ask="0">${esc(cancel)}</button><button class="btn primary" data-ask="1">${esc(ok)}</button></div></div>`;
+      m.classList.remove('hidden');
+      m.querySelectorAll<HTMLElement>('[data-ask]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); this.closeModal(); resolve(b.dataset.ask === '1'); }));
+    });
+  }
+
+  async endPhaseClicked() {
     const g = this.g!;
-    if (g.phase === 'reinforce' && (g.build.missile || (g.placement && !placementDone(g)))) {
-      if (!confirm('You still have construction or units to place. Skip them?')) return;
+    if (g.phase === 'reinforce' && (g.build.missile || g.build.airbase || (g.placement && !placementDone(g)))) {
+      if (!(await this.ask('You still have construction or units to place. Skip them?', 'Skip them'))) return;
     }
     if (g.phase === 'move2') {
       const empty = g.battles.filter(b => b.attacker === g.current && (b.status === 'won' || b.status === 'vacant') && !b.bombersOnly && !unitsAt(g, b.target, g.current).some(u => u.t !== 'bomb'));
-      if (empty.length && !confirm(`${empty.map(b => shortName(b.target)).join(', ')} will not be captured — no unit moved in. End turn anyway?`)) return;
+      if (empty.length && !(await this.ask(`${empty.map(b => shortName(b.target)).join(', ')} will not be captured — no unit moved in. End turn anyway?`, 'End turn'))) return;
     }
     if (g.phase === 'combat') {
       for (const b of g.battles.filter(b => b.status === 'pending')) {
